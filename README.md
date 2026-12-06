@@ -3,6 +3,7 @@
 ![Version](https://img.shields.io/badge/version-4.0.0-blue)
 ![Python](https://img.shields.io/badge/python-3.8%2B-green)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
+[![Telegram](https://img.shields.io/badge/Telegram-Join%20Group-2CA5E0?style=flat&logo=telegram)](https://t.me/VbmetaUniversalMTK)
 
 An open-source, pure-Python tool to **create, patch, inspect, pack for Odin, and flash** Android Verified Boot 2.0 (`vbmeta`) images across devices with an unlocked bootloader (**MediaTek, Qualcomm, Exynos, Tensor, Unisoc**, and more).
 
