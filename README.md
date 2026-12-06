@@ -1,4 +1,4 @@
-# Universal MTK VBMeta Patcher & Root Helper 🛠️
+# VBMeta Patcher Easy & Root Helper 🛠️
 
 [![Version](https://img.shields.io/badge/version-3.1.0-blue.svg)]()
 [![Telegram](https://img.shields.io/badge/Telegram-Join%20Group-2CA5E0?style=flat&logo=telegram)](https://t.me/VbmetaUniversalMTK)
