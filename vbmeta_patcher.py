@@ -1129,8 +1129,11 @@ class App:
         self.log = Log(lambda level, msg: self.q.put(("log", level, msg)), LOG_FILE)
 
         root.title(f"{t('app_title')} {VERSION}")
-        root.geometry("800x860")
-        root.minsize(720, 700)
+        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+        win_w = min(820, max(540, sw - 40))
+        win_h = min(840, max(420, sh - 90))
+        root.geometry(f"{win_w}x{win_h}")
+        root.minsize(480, 360)
         root.protocol("WM_DELETE_WINDOW", self._on_close)
 
         def img_default(name):
@@ -1160,22 +1163,71 @@ class App:
 
     # -- layout
     def _file_row(self, parent, row, label, var, save=False):
-        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=2)
-        ttk.Entry(parent, textvariable=var).grid(row=row, column=1, sticky="ew", padx=6, pady=2)
+        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=1)
+        ttk.Entry(parent, textvariable=var).grid(row=row, column=1, sticky="ew", padx=6, pady=1)
         ttk.Button(parent, text=t("g_browse"), command=lambda: self._browse(var, save)).grid(row=row, column=2)
 
     def _build_ui(self):
         style = ttk.Style()
         if os.name != "nt" and "clam" in style.theme_names():
             style.theme_use("clam")
-        main = ttk.Frame(self.root, padding=10)
-        main.pack(fill="both", expand=True)
+
+        # Contenedor principal con Canvas + Scrollbars
+        outer = ttk.Frame(self.root)
+        outer.pack(fill="both", expand=True)
+        outer.columnconfigure(0, weight=1)
+        outer.rowconfigure(0, weight=1)
+
+        bg_color = style.lookup("TFrame", "background") or "#f0f0f0"
+        self.canvas = tk.Canvas(outer, highlightthickness=0, background=bg_color)
+        v_scroll = ttk.Scrollbar(outer, orient="vertical", command=self.canvas.yview)
+        h_scroll = ttk.Scrollbar(outer, orient="horizontal", command=self.canvas.xview)
+        self.canvas.configure(yscrollcommand=v_scroll.set, xscrollcommand=h_scroll.set)
+
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        v_scroll.grid(row=0, column=1, sticky="ns")
+        h_scroll.grid(row=1, column=0, sticky="ew")
+
+        main = ttk.Frame(self.canvas, padding=8)
+        self._canvas_win = self.canvas.create_window((0, 0), window=main, anchor="nw")
+
+        def _on_frame_configure(_event=None):
+            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+
+        def _on_canvas_configure(event):
+            req_w = main.winfo_reqwidth()
+            req_h = main.winfo_reqheight()
+            self.canvas.itemconfigure(
+                self._canvas_win,
+                width=max(event.width, req_w),
+                height=max(event.height, req_h),
+            )
+
+        main.bind("<Configure>", _on_frame_configure)
+        self.canvas.bind("<Configure>", _on_canvas_configure)
+
+        # Soporte de rueda del ratón (Windows/macOS y Linux X11)
+        def _on_mousewheel(event):
+            # Si el cursor está sobre el cuadro de log, deja que el log haga su propio scroll
+            if event.widget == self.txt:
+                return
+            if getattr(event, "num", None) == 4:
+                self.canvas.yview_scroll(-1, "units")
+            elif getattr(event, "num", None) == 5:
+                self.canvas.yview_scroll(1, "units")
+            elif getattr(event, "delta", 0):
+                self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+        self.root.bind_all("<MouseWheel>", _on_mousewheel)
+        self.root.bind_all("<Button-4>", _on_mousewheel)
+        self.root.bind_all("<Button-5>", _on_mousewheel)
+
         main.columnconfigure(0, weight=1)
         main.rowconfigure(3, weight=1)
 
         # device (shared)
-        f = ttk.LabelFrame(main, text=t("g_device"), padding=8)
-        f.grid(row=0, column=0, sticky="ew", pady=4)
+        f = ttk.LabelFrame(main, text=t("g_device"), padding=5)
+        f.grid(row=0, column=0, sticky="ew", pady=2)
         f.columnconfigure(1, weight=1)
         ttk.Label(f, text="fastboot:").grid(row=0, column=0, sticky="w")
         ttk.Entry(f, textvariable=self.v_fastboot).grid(row=0, column=1, sticky="ew", padx=6)
@@ -1185,20 +1237,20 @@ class App:
         self.cb_dev.grid(row=1, column=1, sticky="ew", padx=6, pady=(6, 0))
         self.cb_dev.bind("<<ComboboxSelected>>", lambda _e: self.load_info())
         ttk.Button(f, text=t("g_refresh"), command=self.refresh_devices).grid(row=1, column=2, pady=(6, 0))
-        self.lbl_info = ttk.Label(f, text="", wraplength=720, justify="left")
+        self.lbl_info = ttk.Label(f, text="", wraplength=680, justify="left")
         self.lbl_info.grid(row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
         # tabs
         nb = ttk.Notebook(main)
-        nb.grid(row=1, column=0, sticky="ew", pady=4)
+        nb.grid(row=1, column=0, sticky="ew", pady=2)
         self._build_flash_tab(nb)
         self._build_tools_tab(nb)
 
         self.pbar = ttk.Progressbar(main, mode="determinate", maximum=1, value=0)
-        self.pbar.grid(row=2, column=0, sticky="ew", pady=(4, 0))
+        self.pbar.grid(row=2, column=0, sticky="ew", pady=(3, 0))
 
         # log
-        self.txt = ScrolledText(main, height=10, state="disabled", wrap="word", font="TkFixedFont",
+        self.txt = ScrolledText(main, height=8, state="disabled", wrap="word", font="TkFixedFont",
                                 background="#ffffff", foreground="#24292f")
         self.txt.grid(row=3, column=0, sticky="nsew", pady=(6, 2))
         for tag, color in self.TAGS.items():
@@ -1211,44 +1263,44 @@ class App:
         ttk.Label(main, textvariable=self.v_status).grid(row=4, column=0, sticky="w")
 
     def _build_flash_tab(self, nb):
-        tab = ttk.Frame(nb, padding=8)
+        tab = ttk.Frame(nb, padding=5)
         nb.add(tab, text=t("g_tab_flash"))
         tab.columnconfigure(0, weight=1)
 
-        f = ttk.LabelFrame(tab, text=t("g_vbmeta"), padding=8)
-        f.grid(row=0, column=0, sticky="ew", pady=4)
+        f = ttk.LabelFrame(tab, text=t("g_vbmeta"), padding=5)
+        f.grid(row=0, column=0, sticky="ew", pady=2)
         f.columnconfigure(1, weight=1)
         ttk.Radiobutton(f, text=t("g_src_new"), value="new", variable=self.v_mode).grid(
             row=0, column=0, columnspan=3, sticky="w")
         for i, (val, key) in enumerate(FLAG_CHOICES):
             ttk.Radiobutton(f, text=t(key), value=val, variable=self.v_flags).grid(
-                row=1 + i, column=0, columnspan=3, sticky="w", padx=(22, 0))
+                row=1 + i, column=0, columnspan=3, sticky="w", padx=(20, 0))
         self._file_row(f, 5, t("g_output"), self.v_out, save=True)
         ttk.Radiobutton(f, text=t("g_src_existing"), value="existing", variable=self.v_mode).grid(
-            row=6, column=0, columnspan=3, sticky="w", pady=(8, 0))
+            row=6, column=0, columnspan=3, sticky="w", pady=(4, 0))
         self._file_row(f, 7, "", self.v_existing)
 
-        f = ttk.LabelFrame(tab, text=t("g_patched"), padding=8)
-        f.grid(row=1, column=0, sticky="ew", pady=4)
+        f = ttk.LabelFrame(tab, text=t("g_patched"), padding=5)
+        f.grid(row=1, column=0, sticky="ew", pady=2)
         f.columnconfigure(1, weight=1)
         for i, (label, var) in enumerate((("boot.img:", self.v_boot), ("init_boot.img:", self.v_init))):
             self._file_row(f, i, label, var)
             ttk.Button(f, text="X", width=3, command=lambda v=var: v.set("")).grid(row=i, column=3, padx=(4, 0))
         ttk.Checkbutton(f, text=t("g_both_slots"), variable=self.v_both).grid(
-            row=2, column=0, columnspan=4, sticky="w", pady=(4, 0))
+            row=2, column=0, columnspan=4, sticky="w", pady=(2, 0))
 
-        f = ttk.LabelFrame(tab, text=t("g_options"), padding=8)
-        f.grid(row=2, column=0, sticky="ew", pady=4)
+        f = ttk.LabelFrame(tab, text=t("g_options"), padding=5)
+        f.grid(row=2, column=0, sticky="ew", pady=2)
         ttk.Checkbutton(f, text=t("g_wipe"), variable=self.v_wipe).grid(row=0, column=0, columnspan=2, sticky="w")
         ttk.Checkbutton(f, text=t("g_fbflags"), variable=self.v_fbflags).grid(row=1, column=0, columnspan=2, sticky="w")
         ttk.Checkbutton(f, text=t("g_dry"), variable=self.v_dry).grid(row=2, column=0, columnspan=2, sticky="w")
-        ttk.Label(f, text=t("g_after")).grid(row=3, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(f, text=t("g_after")).grid(row=3, column=0, sticky="w", pady=(3, 0))
         self.cb_reboot = ttk.Combobox(f, state="readonly", values=[t(k) for _, k in self.REBOOT], width=28)
         self.cb_reboot.current(0)
-        self.cb_reboot.grid(row=3, column=1, sticky="w", padx=6, pady=(6, 0))
+        self.cb_reboot.grid(row=3, column=1, sticky="w", padx=6, pady=(3, 0))
 
         bar = ttk.Frame(tab)
-        bar.grid(row=3, column=0, sticky="w", pady=6)
+        bar.grid(row=3, column=0, sticky="w", pady=(4, 0))
         btn = ttk.Button(bar, text=t("g_btn_flash"), command=self.start)
         btn.grid(row=0, column=0, padx=(0, 6))
         self.buttons.append(btn)
