@@ -1,82 +1,103 @@
-# VBMeta Patcher Easy & Root Helper 🛠️
+# VBMeta Patcher Easy 🛠️
 
-[![Version](https://img.shields.io/badge/version-3.1.0-blue.svg)]()
-[![Telegram](https://img.shields.io/badge/Telegram-Join%20Group-2CA5E0?style=flat&logo=telegram)](https://t.me/VbmetaUniversalMTK)
+![Version](https://img.shields.io/badge/version-4.0.0-blue)
+![Python](https://img.shields.io/badge/python-3.8%2B-green)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
 
-An open-source, fully automated script designed to streamline the process of disabling **Android Verified Boot (AVB)** on modern **MediaTek (MTK)** devices. 
+An open-source, pure-Python tool to **create, patch, inspect, pack for Odin, and flash** Android Verified Boot 2.0 (`vbmeta`) images across devices with an unlocked bootloader (**MediaTek, Qualcomm, Exynos, Tensor, Unisoc**, and more).
 
-This tool prepares your device for rooting (APatch, Magisk) or flashing Custom ROMs/GSIs without facing bootloops caused by verified boot restrictions. Built around Google's official `avbtool`, it safely builds the custom partition and **automatically flashes it to your device**, wiping necessary metadata and offering to complete your root process automatically.
-
----
-
-## 🛑 Infrastructure Update: Windows Batch (`.bat`) Deprecated
-As of version **3.1.0+**, the legacy `.bat` wrapper has been **officially discontinued**. 
-Due to limitations in the Windows command line regarding complex conditional logic, dynamic partition detection, and safe error handling, the project has transitioned entirely to **Python 3**. This ensures a reliable, universal, and enterprise-grade execution across both Windows and GNU/Linux environments.
+> **⚠️ Warning:** Disabling AVB/verified boot, modifying partitions, or wiping `metadata` / `userdata` is destructive and irreversible. Always back up your important data and double-check your target device serial and bootloader status before confirming any operation.
 
 ---
 
-## 🚀 Features
-* **100% Fully Automated:** Generates and flashes the AVB-disabled image directly. No manual fastboot commands required!
-* **Smart A/B Slot Detection:** Automatically queries your device's architecture and flashes both slots (`--slot all`) if an A/B partition scheme is detected.
-* **Deep Wipe Mechanisms:** Safely executes `fastboot erase metadata` (with an automatic `format:ext4` fallback) to prevent MTK dm-verity bootloops.
-* **Bonus Root Helper:** Automatically detects a patched `boot.img` (Magisk/APatch) in the folder and offers to flash it for you to finish the root process in one go.
-* **Color-Coded UI & Safe Logging:** Terminal outputs let you know exactly what the script is doing step-by-step, generating an `avbtool_log.txt` for easy debugging without cluttering your screen.
+## ✨ What's New in v4.0.0
+
+* **Universal Branding (`vbmeta-patcher-easy`):** Evolved from a MediaTek-focused helper into a full multi-SoC AVB 2.0 tool.
+* **Zero External Python Dependencies:** Pure-Python AVB 2.0 engine using `struct`—no `avbtool.py` and no `cryptography` package required.
+* **Three Ways to Use It:**
+  * **Desktop GUI (`tkinter`)** when launched without arguments.
+  * **Interactive Console Menu** (`menu` subcommand or automatic fallback when `tkinter` is unavailable).
+  * **Full CLI Subcommands** (`create`, `patch`, `info`, `flash`, `odin`).
+* **Safer Fastboot Flashing Workflow:**
+  * Automatic A/B vs. single-slot detection (`--slot all` when applicable).
+  * Flashes `vbmeta` first and aborts immediately if it fails—before touching `metadata` or `userdata`.
+  * Automatic handling of optional `vbmeta_system`, `vbmeta_vendor`, and `vbmeta_system_ext` partitions.
+  * Optional flashing of patched `boot.img` and `init_boot.img` (GKI devices).
+  * Built-in `--dry-run` simulation mode.
+* **Odin `.tar` Packaging:** Converts `vbmeta.img` into a USTAR `.tar` archive ready for Samsung Download Mode (AP slot).
+* **Bilingual Interface:** Auto-detects English (`en`) or Spanish (`es`), or lets you override with `--lang en|es`.
+
+---
 
 ## 📦 Requirements
-* **Unlocked Bootloader** (Critical!)
-* **Python 3** installed on your system.
-* Python `cryptography` module (`pip install cryptography`).
-* Basic ADB & Fastboot tools added to your system PATH.
-* USB debugging enabled and device connected.
 
-## 🛠️ Usage
-1. Clone this repository or download the latest **v3.1.0** release.
-2. Extract the files to a local directory.
-3. *(Optional)* Place your patched `boot.img` (via APatch or Magisk) in the same folder if you want the tool to flash root automatically.
-4. Connect your device to your PC and boot into **Fastboot / Bootloader mode**.
-5. Run the universal Python script:
-   ```bash
-   python mtk_vbmeta_patcher.py
-   
+* **Python 3.8+** installed on your system.
+* **Android Platform Tools (`fastboot`)**:
+  * Installed in your system `PATH`, placed next to the script, inside a `platform-tools/` folder, or provided via `--fastboot`.
+* **Unlocked Bootloader** on the target device (required to flash unsigned/modified `vbmeta` or patched boot images).
+* *Optional:* `tkinter` (`python3-tkinter` on Fedora/RHEL, `python3-tk` on Debian/Ubuntu) for the graphical interface.
+
 ---
-   
+
+## 🚀 Usage
+
+### 1. Graphical Interface (Default)
+```bash
+python vbmeta_patcher.py
+```
+
+### 2. Interactive Console Menu
+```bash
+python vbmeta_patcher.py menu
+```
+
+### 3. CLI Subcommands
+
+```bash
+# Create a new unsigned vbmeta with verification disabled (flags=2)
+python vbmeta_patcher.py create --flags 2 --padding 4096 -o vbmeta_mod.img
+
+# Patch the flags of an existing vbmeta dump
+python vbmeta_patcher.py patch dump.img --flags 2 -o vbmeta_patched.img
+
+# Inspect an AVB0 vbmeta header
+python vbmeta_patcher.py info vbmeta.img
+
+# Flash via fastboot (with optional patched boot/init_boot, data wipe, or dry-run)
+python vbmeta_patcher.py flash [vbmeta.img] --boot boot.img --init-boot init_boot.img --wipe --dry-run
+
+# Export a vbmeta.img into a .tar archive for Samsung Odin
+python vbmeta_patcher.py odin vbmeta.img -o vbmeta.tar
+```
+
+Force a specific interface language anytime with:
+```bash
+python vbmeta_patcher.py --lang en
+python vbmeta_patcher.py --lang es
+```
+
+---
+
+## 🚩 AVB Flags Reference
+
+| Flag | Constant | Effect |
+| :--- | :--- | :--- |
+| `0` | Normal | Standard verified boot behavior |
+| `1` | `HASHTREE_DISABLED` | Disables `dm-verity` hashtree verification |
+| `2` | `VERIFICATION_DISABLED` | Disables AVB verification **(recommended for root / Custom ROMs / GSIs)** |
+| `3` | `1 \| 2` | Disables both hashtree and verification |
+
+---
+
+## 📝 Logs & Troubleshooting
+
+* Detailed execution logs are saved automatically to `vbmeta_patcher.log` in the script directory.
+* **Linux:** If `fastboot` does not detect your device, verify your `udev` rules (or test with `sudo`).
+* **Windows:** Make sure the Google/OEM USB bootloader drivers are installed.
+
+---
+
 ## ⚠️ Disclaimer
 
-**USE AT YOUR OWN RISK.** 
-
-Modifying device partitions, disabling Android Verified Boot (AVB), and rooting carry inherent risks. While this tool is heavily tested and designed to be as safe as possible, every device and firmware version is different. 
-
-* **The authors and contributors of this project are NOT responsible** for bricked devices, dead SD cards, lost data, bootloops, voided warranties, or thermonuclear war. 
-* Please ensure you understand what `fastboot` and `vbmeta` do before using this script. 
-* **Always have a backup** of your stock firmware (scatter file/ROM) ready to flash via SP Flash Tool or Fastboot in case something goes wrong. 
-
-By using this tool, you acknowledge that you are solely responsible for any modifications made to your device.
-
----
-
-## 📄 License
-
-This project is open-source and distributed under the **MIT License**.
-
-```text
-MIT License
-
-Copyright (c) 2026 nach0-bit
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+**USE AT YOUR OWN RISK.**  
+Modifying device partitions, disabling Android Verified Boot (AVB), and rooting carry inherent risks. Use this tool only on devices you own or are authorized to modify, and always back up your data first. The authors and contributors are not responsible for bricked devices, bootloops, data loss, or any other damage.
