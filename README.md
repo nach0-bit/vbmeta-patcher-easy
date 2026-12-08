@@ -98,6 +98,30 @@ python vbmeta_patcher.py --lang es
 
 ---
 
+## 📥 Installation
+
+No build steps or external Python packages are required. You can get the tool using any of the following methods:
+
+### Option 1: Clone with Git (Recommended)
+```bash
+git clone https://github.com/nach0-bit/vbmeta-patcher-easy
+```
+
+### Option 2: Direct Script Download (Terminal)
+If you only want the standalone script:
+```bash
+curl -O https://raw.githubusercontent.com/nach0-bit/vbmeta-patcher-easy/refs/heads/main/vbmeta_patcher.py
+# Or using wget:
+# wget https://raw.githubusercontent.com/nach0-bit/vbmeta-patcher-easy/refs/heads/main/vbmeta_patcher.py
+```
+
+### Option 3: Download ZIP (No Git required)
+1. Click the green **`<> Code`** button at the top of this repository.
+2. Select **`Download ZIP`**.
+3. Extract the archive and open a terminal inside the extracted folder.
+
+---
+
 ## ⚠️ Disclaimer
 
 **USE AT YOUR OWN RISK.**  
